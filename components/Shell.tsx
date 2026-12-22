@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CHAPTERS } from "../lib/content";
 import { arcInfo, levelFor, totalXp } from "../lib/game";
 import { StoreProvider, useStore } from "../lib/store";
+import { SyncBadge } from "./Cloud";
 import Onboarding from "./Onboarding";
 import { Bar, Modal } from "./ui";
 
@@ -69,7 +70,7 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <aside className="side">
-        <div className="brand">The Quest</div>
+        <div className="brand">The Life RPG</div>
         <nav aria-label="Sections">{NAV.map(([href, label, Icon]) => <NavLink key={href} href={href} label={label} Icon={Icon} path={path} />)}</nav>
         <div className="player">
           <img className="player-art" src="/art/dawn.webp" alt="" />
@@ -99,6 +100,7 @@ function Frame({ children }: { children: ReactNode }) {
           </div>
         </Modal>
       )}
+      <SyncBadge />
       <div aria-live="polite">
         {toast && <div key={toast.key} className={`toast ${toast.n < 0 ? "down" : ""}`}>{toast.n > 0 ? "+" : "−"}{Math.abs(toast.n)} XP</div>}
       </div>
@@ -117,6 +119,8 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 export default function Shell({ children }: { children: ReactNode }) {
+  // The login page stands alone: no data is loaded until someone has signed in.
+  if (usePathname() === "/login") return <>{children}</>;
   return (
     <StoreProvider fallback={<div className="onboard muted">Loading your arc…</div>}>
       <Frame>{children}</Frame>

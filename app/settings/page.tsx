@@ -8,9 +8,10 @@ import { useStore } from "../../lib/store";
 import { THEMES } from "../../components/Onboarding";
 import { Confirm, Field, ImagePicker } from "../../components/ui";
 import Banner from "../../components/Banner";
+import { AccountPanel } from "../../components/Cloud";
 
 export default function SettingsPage() {
-  const { state, today, run } = useStore();
+  const { state, today, run, account } = useStore();
   const [incoming, setIncoming] = useState<unknown>(null);
   const [erase, setErase] = useState(false);
   const [zero, setZero] = useState(false);
@@ -28,7 +29,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <Banner page="settings" title="Settings" subtitle="Everything is stored in this browser only. Export a backup now and then." />
+      <Banner page="settings" title="Settings" subtitle={account ? "Saved to your account and shared between your devices." : "Everything is stored in this browser only. Export a backup now and then."} />
       <div className="grid2">
         <div className="stack">
           <section className="panel form">
@@ -55,6 +56,8 @@ export default function SettingsPage() {
             </Field>
             <p className="small muted">Changing either one recalculates which chapter you are in. To close this arc and begin another, use My arc.</p>
           </section>
+
+          {account && <AccountPanel account={account} />}
 
           <section className="panel form">
             <h2>Backup</h2>
@@ -105,7 +108,7 @@ export default function SettingsPage() {
       </div>
       {incoming !== null && <Confirm title="Replace current data?" body="Everything in the app is replaced by the backup. Export the current data first if you want to keep it." action="Restore backup" onClose={() => setIncoming(null)} onConfirm={() => { run(() => normalize(incoming)); setPace(String(normalize(incoming).arc.pace)); setMessage("Backup restored."); }} />}
       {zero && <Confirm title="Reset XP to 0?" body="Level, chapter progress and claimed rewards start over. Rituals, goals, calendar, marks and journal stay as they are." action="Reset XP" onClose={() => setZero(false)} onConfirm={() => run(A.resetXp)} />}
-      {erase && <Confirm title="Erase everything?" body="All rituals, goals, calendar items, grades and XP in this app are removed. This cannot be undone without a backup." action="Erase everything" onClose={() => setErase(false)} onConfirm={() => run(() => emptyState())} />}
+      {erase && <Confirm title="Erase everything?" body={`All rituals, goals, calendar items, grades and XP in this app are removed${account ? " from your account, on every device" : ""}. This cannot be undone without a backup.`} action="Erase everything" onClose={() => setErase(false)} onConfirm={() => run(() => emptyState())} />}
     </>
   );
 }

@@ -334,3 +334,13 @@ td input { min-width: 70px; }
   .grades td input { min-width: 0; color: var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- account ---------- */
+.login { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+.login .panel { width: min(100%, 400px); }
+.login-error { color: var(--accent); font-weight: 700; }
+.copy { background: var(--panel2); border-radius: var(--radius); padding: 10px 14px; display: grid; gap: 2px; }
+.copy ul { margin: 4px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+.login h1 { font-size: 30px; line-height: 1.15; }
+.syncbadge { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 40; display: flex; gap: 10px; align-items: center; width: max-content; max-width: calc(100% - 24px); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); padding: 6px 14px; font-size: 13px; }
+.syncbadge a { font-weight: 700; text-decoration: underline; }

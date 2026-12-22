@@ -2,8 +2,14 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { todayKey } from "./date";
 import { load, STORAGE_KEY } from "./storage";
+import { useCloudData, type Account } from "./cloud/useCloudData";
+import { cloud } from "./supabase/config";
+import { ChooseCopy, Unreachable } from "../components/Cloud";
 import { normalize } from "./state";
 import type { DateKey, State } from "./types";
+
+/** Read by the little script in layout.tsx so the page does not flash the wrong colours. */
+export const THEME_KEY = `${STORAGE_KEY}:theme`;
 
 interface Store {
   state: State;
@@ -12,6 +18,8 @@ interface Store {
   run: (fn: (s: State) => State) => void;
   notice: string | null;
   dismissNotice: () => void;
+  /** Null when the app is not connected to an account. */
+  account: Account | null;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -39,8 +47,8 @@ const useToday = (): DateKey => {
   return today;
 };
 
-export function StoreProvider({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
-  const today = useToday();
+/** Saved in this browser only: the app as it is without an account. */
+function useLocalData() {
   const [state, setState] = useState<State | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const written = useRef<string | null>(null);
@@ -80,13 +88,28 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
     }
   }, [state]);
 
+  const run = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
+  return { state, run, notice, setNotice, account: null, choice: null, status: null, resolve: null };
+}
+
+const useData = cloud ? useCloudData : useLocalData;
+
+export function StoreProvider({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
+  const today = useToday();
+  const { state, run, notice, setNotice, account, choice, status, resolve } = useData();
+
   useEffect(() => {
-    if (state) document.documentElement.dataset.theme = state.profile.theme;
+    if (!state) return;
+    document.documentElement.dataset.theme = state.profile.theme;
+    try { window.localStorage.setItem(THEME_KEY, state.profile.theme); } catch { /* the colour just flashes on load */ }
   }, [state]);
 
-  const run = useCallback((fn: (s: State) => State) => setState((s) => (s ? fn(s) : s)), []);
-  const dismissNotice = useCallback(() => setNotice(null), []);
+  const dismissNotice = useCallback(() => setNotice(null), [setNotice]);
 
-  if (!state) return <>{fallback}</>;
-  return <Ctx.Provider value={{ state, today, run, notice, dismissNotice }}>{children}</Ctx.Provider>;
+  if (choice && resolve) return <ChooseCopy choice={choice} onKeep={resolve} />;
+  if (!state) {
+    if (status === "offline" || status === "error" || status === "signed-out") return <Unreachable status={status} />;
+    return <>{fallback}</>;
+  }
+  return <Ctx.Provider value={{ state, today, run, notice, dismissNotice, account }}>{children}</Ctx.Provider>;
 }

@@ -12,7 +12,7 @@ export default function ErrorPage({ reset }: { error: Error; reset: () => void }
   return (
     <div className="onboard form">
       <h1>This screen hit an error</h1>
-      <p className="muted">Your data is still saved in this browser. Download a copy, then try again.</p>
+      <p className="muted">Your data is still saved. Download a copy, then try again.</p>
       <div className="row">
         <button className="btn" onClick={rescue}>Download my data</button>
         <button className="btn primary" onClick={reset}>Try again</button>

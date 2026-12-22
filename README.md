@@ -20,6 +20,8 @@ Both commands serve only this computer, so other people on your Wi-Fi cannot rea
 
 ## What changed in this version
 
+- Optional **login and database**, so your phone and laptop share one set of data. See below.
+
 - Painted headers on every page, picture cards for rituals and goals, and your arc drawn as a mountain trail.
 - Each course in **Study** opens its own pop-up with two tabs: assignments and marks.
 - **XP starts again at 0**, once, the first time you open it. Rituals, goals, calendar, marks and journal stay. **Settings → Reset XP to 0** does it again whenever you like.
@@ -75,10 +77,35 @@ Your XP starts at 0 after the import.
 
 ## Your data
 
-Everything lives in this browser on this computer. There is no account and no sync, so your phone will not show it. Clearing site data erases it. Use **Settings → Export backup** now and then; the same page restores it.
+Without the setup below, everything lives in this browser only. With it, you sign in and the same data appears on every device.
+
+Either way, use **Settings → Export backup** now and then; the same page restores it.
+
+## Login and database (Supabase)
+
+1. **Make a project** at https://supabase.com (the free plan is enough). Save the database password it asks for.
+2. **Create the table:** open **SQL Editor**, choose a new query, paste all of `supabase/schema.sql`, and press **Run**.
+3. **Create your account:** **Authentication → Users → Add user → Create new user**. Enter your email and a password, and tick **Auto Confirm User**.
+4. **Close sign-ups:** in the Authentication settings, switch off **Allow new users to sign up**. Only accounts you create yourself can then get in.
+5. **Connect the app:** copy `.env.example` to `.env.local` and fill in the project URL and the **publishable** key (`sb_publishable_…`), both shown under **Connect** in your project. Never use a secret key here.
+6. **Restart:** `npm install`, then `npm run dev`. You should see a sign-in page.
+
+The first time you sign in on a browser that already has data, the app asks whether to upload it.
+
+**On Vercel:** add the same two names and values under your project's **Settings → Environment Variables**, then deploy again with `npx vercel --prod`. They are read while building, so a redeploy is needed. `.env.local` is not uploaded.
+
+Good to know:
+
+- Supabase pauses free projects after about a week with little activity. If the app says it cannot reach your account, open the Supabase dashboard and resume the project.
+- Changes made offline stay in the browser and are sent when you are back. The app needs a connection to open a page for the first time.
+- If two devices changed things while apart, the app asks which copy to keep. It does not merge them.
+- Forgot your password? In the Supabase SQL Editor run:
+  `update auth.users set encrypted_password = extensions.crypt('your-new-password', extensions.gen_salt('bf')) where email = 'you@example.com';`
+- Your data is private from other users of the app. As the owner of the Supabase project, you can read it in the dashboard.
 
 ## Code map
 
 - `lib/` holds the rules (XP, goals, calendar, grades, import, storage) with no UI.
+- `lib/cloud/` keeps the browser and the account in step, `lib/supabase/` and `proxy.ts` handle the login, `supabase/schema.sql` is the database.
 - `app/` has one folder per page, `components/` the shared pieces.
 - `npm test` checks the rules, `npm run typecheck` checks types.
