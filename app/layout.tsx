@@ -6,7 +6,7 @@ import "@fontsource-variable/fraunces";
 import "./globals.css";
 import Shell from "../components/Shell";
 
-export const metadata: Metadata = { title: "The 2027 Life RPG", description: "A 66-day arc for your rituals, goals and calendar." };
+export const metadata: Metadata = { title: "The Quest", description: "A 66-day arc for your rituals, goals and calendar." };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 /* Sets the saved theme before the first paint so the page does not flash. */
