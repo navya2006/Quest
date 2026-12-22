@@ -70,7 +70,7 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <aside className="side">
-        <div className="brand">The Life RPG</div>
+        <div className="brand">The Quest</div>
         <nav aria-label="Sections">{NAV.map(([href, label, Icon]) => <NavLink key={href} href={href} label={label} Icon={Icon} path={path} />)}</nav>
         <div className="player">
           <img className="player-art" src="/art/dawn.webp" alt="" />
