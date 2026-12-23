@@ -5,6 +5,7 @@
 Quest helps you build consistency, manage goals, and track personal growth through an RPG-inspired progression system. Turn everyday tasks into quests, earn XP, maintain streaks, and level up as you work towards becoming your best self.
 
 **Live Demo:** [quest-psi-five.vercel.app](https://quest-psi-five.vercel.app/)
+Use: test@gmail.com (123456)
 
 ### Tech Stack
 - Next.js
