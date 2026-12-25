@@ -234,6 +234,11 @@ td input { min-width: 70px; }
 /* ---------- charts & progress ---------- */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .tile b { display: block; font-size: 30px; }
+.tile.left, .tile.short { border: 2px solid var(--accent); }
+.tile.short b, .short-note { color: var(--accent); }
+.plan { margin-bottom: 18px; }
+.plan input { width: 76px; }
+.plan-line { font-size: 19px; line-height: 1.5; margin-bottom: 12px; }
 .chart { position: relative; }
 .chart svg { width: 100%; height: 220px; display: block; overflow: visible; }
 .chart text { fill: var(--muted); font-size: 11px; }

@@ -27,6 +27,7 @@ export const emptyState = (today: DateKey = todayKey()): State => ({
   reviews: {},
   ledger: {},
   covers: {},
+  savePercent: 20,
   notes: [],
 });
 
@@ -199,6 +200,7 @@ export const normalize = (raw: unknown, today: DateKey = todayKey()): State => {
     notes: list(r.notes)
       .map((n, i) => ({ id: id(n.id, i), title: str(n.title), body: str(n.body), image: image(n.image), pinned: n.pinned === true || undefined, updatedOn: key(n.updatedOn, today) }))
       .filter((n) => n.title || n.body || n.image),
+    savePercent: Number.isFinite(r.savePercent) ? Math.min(100, Math.max(0, Math.round(r.savePercent as number))) : 20,
     covers: Object.fromEntries(Object.entries(rec(r.covers)).flatMap(([k, v]) => (image(v) ? [[k, image(v)!]] : []))),
   };
 };

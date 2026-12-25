@@ -204,5 +204,7 @@ export interface State {
   ledger: Record<string, XpEntry>;
   /** page banners you have replaced, keyed by page */
   covers: Record<string, string>;
+  /** share of each month's income to put aside, 0 to 100 */
+  savePercent: number;
   notes: Note[];
 }
