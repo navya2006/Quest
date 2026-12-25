@@ -3,6 +3,7 @@
  * XP lives in `ledger` under a key that names exactly what earned it, so ticking the same
  * thing twice can never pay twice and unticking removes exactly what was added.
  */
+import { potStatus } from "./money";
 import { addDays, diffDays } from "./date";
 import { metricValue } from "./goals";
 import { walletXp } from "./game";
@@ -16,6 +17,7 @@ import {
   type Goal,
   type JournalEntry,
   type MoneyEntry,
+  type SavingsPot,
   type Review,
   type Reward,
   type Ritual,
@@ -255,6 +257,29 @@ export const removeMoney = (s: State, id: string): State => {
   if (!m) return s;
   const next = { ...s, money: without(s.money, id) };
   return next.money.some((x) => x.date === m.date) ? next : revoke(next, `money:${m.date}`);
+};
+
+export const savePot = (s: State, p: SavingsPot): State => {
+  if (!p.name.trim() || !(p.target > 0)) return s;
+  return { ...s, pots: s.pots.some((x) => x.id === p.id) ? s.pots.map((x) => (x.id === p.id ? p : x)) : [...s.pots, p] };
+};
+
+/** Money already in a removed goal stays in general savings. */
+export const removePot = (s: State, id: string): State => ({
+  ...s,
+  pots: without(s.pots, id),
+  money: s.money.map((m) => (m.pot === id ? { ...m, pot: undefined } : m)),
+});
+
+/** Takes everything out of a goal, records it as spent, and closes the goal. */
+export const spendPot = (s: State, id: string, today: DateKey): State => {
+  const pot = s.pots.find((p) => p.id === id);
+  if (!pot) return s;
+  const { have } = potStatus(pot, s.money, today);
+  if (!(have > 0)) return s;
+  const entry = { date: today, title: pot.name, amount: have, category: "Savings goal" };
+  const taken = addMoney(s, { ...entry, id: uid("m"), type: "Withdrawal", pot: id }, today);
+  return removePot(addMoney(taken, { ...entry, id: uid("m"), type: "Expense" }, today), id);
 };
 
 export const saveReview = (s: State, week: DateKey, review: Review, today: DateKey): State => {

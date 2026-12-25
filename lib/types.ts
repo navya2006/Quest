@@ -120,8 +120,17 @@ export interface MoneyEntry {
   date: DateKey;
   title: string;
   amount: number;
-  type: "Expense" | "Income" | "Saving";
+  type: "Expense" | "Income" | "Saving" | "Withdrawal";
   category: string;
+  /** the savings goal this money went into or came out of */
+  pot?: string;
+}
+
+export interface SavingsPot {
+  id: string;
+  name: string;
+  target: number;
+  due: DateKey;
 }
 
 export interface VisionCard {
@@ -197,6 +206,7 @@ export interface State {
   journal: Record<DateKey, JournalEntry>;
   exercise: Exercise[];
   money: MoneyEntry[];
+  pots: SavingsPot[];
   vision: VisionCard[];
   rewards: Reward[];
   redemptions: Redemption[];

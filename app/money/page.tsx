@@ -5,11 +5,12 @@ import * as A from "../../lib/actions";
 import { addMonths, fmt } from "../../lib/date";
 import { useStore } from "../../lib/store";
 import type { MoneyEntry } from "../../lib/types";
-import { monthSummary, rupees } from "../../lib/money";
+import { monthSummary, rupees, savingsBalance } from "../../lib/money";
 import { Bar, Confirm, Field } from "../../components/ui";
 import Banner from "../../components/Banner";
+import Pots from "../../components/Pots";
 
-const KIND: Record<MoneyEntry["type"], string> = { Expense: "Spent", Income: "Came in", Saving: "Moved to savings" };
+const KIND: Record<MoneyEntry["type"], string> = { Expense: "Spent", Income: "Came in", Saving: "Moved to savings", Withdrawal: "Took from savings" };
 
 export default function MoneyPage() {
   const { state, today, run } = useStore();
@@ -19,7 +20,7 @@ export default function MoneyPage() {
   const list = state.money.filter((m) => m.date.slice(0, 7) === month.slice(0, 7)).sort((a, b) => b.date.localeCompare(a.date));
   const m = monthSummary(list, state.savePercent);
   const current = month.slice(0, 7) === today.slice(0, 7);
-  const savedEver = monthSummary(state.money, 0).saved;
+  const inSavings = savingsBalance(state.money);
   const markSaved = () =>
     run((s) => A.addMoney(s, { id: A.uid("m"), date: today, title: "Moved to savings", amount: m.canMove, type: "Saving", category: "" }, today));
 
@@ -32,7 +33,7 @@ export default function MoneyPage() {
         <button className="iconbtn" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}><ChevronRight size={18} /></button>
       </div>
       <div className="tiles">
-        {([["Came in", m.income], ["Spent", m.spent], ["Moved to savings", m.saved], ["Left this month", m.left]] as const).map(([name, value]) => (
+        {([["Came in", m.income], ["Spent", m.spent], ["Moved to savings", m.saved], ...(m.withdrawn ? [["Took from savings", m.withdrawn] as const] : []), ["Left this month", m.left]] as const).map(([name, value]) => (
           <div className={`panel tile ${name === "Left this month" ? (value < 0 ? "short" : "left") : ""}`} key={name}><b className="display num">{rupees(value)}</b><span className="small muted">{name}</span></div>
         ))}
       </div>
@@ -58,15 +59,18 @@ export default function MoneyPage() {
               {current && m.toSave > 0 && m.canMove > 0 && m.canMove < m.toSave && <> That is all that is left, {rupees(m.toSave - m.canMove)} under your {rupees(m.target)} target.</>}
               {current && m.spendable > 0 && <> {m.toSave > 0 ? "Then you have" : "You have"} <b>{rupees(m.spendable)}</b> to spend.</>}
             </p>
-            {m.left < 0 && <p className="small short-note">You have spent or saved {rupees(-m.left)} more than came in.</p>}
+            {m.left < 0 && <p className="small short-note">You are {rupees(-m.left)} over: more went out than came in.</p>}
             <Bar value={m.target ? m.saved / m.target : 0} label="Saved towards this month's target" />
             {current && m.canMove > 0 && <button className="btn primary" style={{ marginTop: 12 }} onClick={markSaved}>I have moved {rupees(m.canMove)} to savings</button>}
           </>
         )}
         <p className="small muted" style={{ marginTop: 12 }}>
-          Left = came in − spent − moved to savings. The app does not touch your bank: transfer the money yourself, then record it here. Saved across all months: <b>{rupees(savedEver)}</b>.
+          Left = came in − spent − moved to savings + taken from savings. The app does not touch your bank: transfer the money yourself, then record it here. In savings now: <b>{rupees(inSavings)}</b>.
+          {inSavings < 0 && <> You have taken out more than you have recorded putting in.</>}
         </p>
       </section>
+
+      <Pots />
 
       <div className="cols">
         <section className="panel">
@@ -92,7 +96,7 @@ export default function MoneyPage() {
             <Field label="What"><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Lunch, stipend, savings" /></Field>
             <div className="form-row">
               <Field label="Amount (₹)"><input type="number" min={0} step="any" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
-              <Field label="Type"><select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as MoneyEntry["type"] })}>{(["Expense", "Income", "Saving"] as const).map((t) => <option key={t} value={t}>{KIND[t]}</option>)}</select></Field>
+              <Field label="Type"><select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as MoneyEntry["type"] })}>{(["Expense", "Income", "Saving", "Withdrawal"] as const).map((t) => <option key={t} value={t}>{KIND[t]}</option>)}</select></Field>
             </div>
             <div className="form-row">
               <Field label="Category"><input value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} placeholder="Food" /></Field>

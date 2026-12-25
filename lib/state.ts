@@ -17,6 +17,7 @@ export const emptyState = (today: DateKey = todayKey()): State => ({
   journal: {},
   exercise: [],
   money: [],
+  pots: [],
   vision: [],
   rewards: [
     { id: "rw-cafe", title: "A café date or solo treat", cost: 500 },
@@ -189,9 +190,13 @@ export const normalize = (raw: unknown, today: DateKey = todayKey()): State => {
       date: key(m.date, today),
       title: str(m.title),
       amount: num(m.amount),
-      type: oneOf(m.type, ["Expense", "Income", "Saving"] as const, "Expense"),
+      type: oneOf(m.type, ["Expense", "Income", "Saving", "Withdrawal"] as const, "Expense"),
       category: str(m.category),
+      pot: opt(str(m.pot)),
     })),
+    pots: list(r.pots)
+      .map((x, i) => ({ id: id(x.id, i), name: str(x.name), target: Math.max(0, num(x.target)), due: key(x.due, today) }))
+      .filter((x) => x.name && x.target > 0),
     vision: list(r.vision).map((v, i) => ({ id: id(v.id, i), title: str(v.title), description: str(v.description), image: image(v.image) })),
     rewards: Array.isArray(r.rewards) ? list(r.rewards).map((x, i) => ({ id: id(x.id, i), title: str(x.title), cost: Math.max(1, num(x.cost, 100)) })) : base.rewards,
     redemptions: list(r.redemptions).map((x, i) => ({ id: id(x.id, i), title: str(x.title), cost: num(x.cost), date: key(x.date, today) })),
