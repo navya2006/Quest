@@ -126,6 +126,16 @@ export interface MoneyEntry {
   pot?: string;
 }
 
+/** Money held on behalf of a club. Never part of your own totals. */
+export interface ClubEntry {
+  id: string;
+  date: DateKey;
+  type: "in" | "out";
+  who: string;
+  purpose: string;
+  amount: number;
+}
+
 export interface SavingsPot {
   id: string;
   name: string;
@@ -207,6 +217,7 @@ export interface State {
   exercise: Exercise[];
   money: MoneyEntry[];
   pots: SavingsPot[];
+  club: ClubEntry[];
   vision: VisionCard[];
   rewards: Reward[];
   redemptions: Redemption[];

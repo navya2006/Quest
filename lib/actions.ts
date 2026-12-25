@@ -18,6 +18,7 @@ import {
   type JournalEntry,
   type MoneyEntry,
   type SavingsPot,
+  type ClubEntry,
   type Review,
   type Reward,
   type Ritual,
@@ -258,6 +259,12 @@ export const removeMoney = (s: State, id: string): State => {
   const next = { ...s, money: without(s.money, id) };
   return next.money.some((x) => x.date === m.date) ? next : revoke(next, `money:${m.date}`);
 };
+
+/** Club records earn no XP and touch none of your own money. */
+export const addClub = (s: State, e: ClubEntry, today: DateKey): State =>
+  !e.who.trim() || !(e.amount > 0) || e.date > today ? s : { ...s, club: [...s.club, e] };
+
+export const removeClub = (s: State, id: string): State => ({ ...s, club: without(s.club, id) });
 
 export const savePot = (s: State, p: SavingsPot): State => {
   if (!p.name.trim() || !(p.target > 0)) return s;

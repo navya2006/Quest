@@ -1,6 +1,6 @@
 /* The sums behind the Money page. */
 import { diffDays } from "./date";
-import type { DateKey, MoneyEntry, SavingsPot } from "./types";
+import type { ClubEntry, DateKey, MoneyEntry, SavingsPot } from "./types";
 
 const paise = (n: number) => Math.round(n * 100) / 100;
 
@@ -47,4 +47,11 @@ export function potStatus(pot: SavingsPot, entries: MoneyEntry[], today: DateKey
   /** Once the date has passed there is no weekly pace left to suggest. */
   const weekly = daysLeft < 0 ? 0 : Math.ceil(short / Math.max(1, Math.ceil(daysLeft / 7)));
   return { have, short, daysLeft, weekly };
+}
+
+export function clubSummary(entries: ClubEntry[]) {
+  const sum = (t: ClubEntry["type"]) => paise(entries.filter((e) => e.type === t).reduce((a, e) => a + e.amount, 0));
+  const received = sum("in");
+  const spent = sum("out");
+  return { received, spent, holding: paise(received - spent) };
 }
