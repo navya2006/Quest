@@ -3,7 +3,7 @@
  * XP lives in `ledger` under a key that names exactly what earned it, so ticking the same
  * thing twice can never pay twice and unticking removes exactly what was added.
  */
-import { potStatus } from "./money";
+import { FROM_SAVINGS, potBalance } from "./money";
 import { addDays, diffDays } from "./date";
 import { metricValue } from "./goals";
 import { walletXp } from "./game";
@@ -271,15 +271,28 @@ export const removePot = (s: State, id: string): State => ({
   money: s.money.map((m) => (m.pot === id ? { ...m, pot: undefined } : m)),
 });
 
-/** Takes everything out of a goal, records it as spent, and closes the goal. */
-export const spendPot = (s: State, id: string, today: DateKey): State => {
-  const pot = s.pots.find((p) => p.id === id);
-  if (!pot) return s;
-  const { have } = potStatus(pot, s.money, today);
-  if (!(have > 0)) return s;
-  const entry = { date: today, title: pot.name, amount: have, category: "Savings goal" };
-  const taken = addMoney(s, { ...entry, id: uid("m"), type: "Withdrawal", pot: id }, today);
-  return removePot(addMoney(taken, { ...entry, id: uid("m"), type: "Expense" }, today), id);
+export type SavingsUse = "back" | "spent" | "move";
+
+/**
+ * Takes money out of a goal (or general savings when `from` is empty): back to spending money,
+ * recorded as spent, or across to another goal. Spending a whole goal closes it.
+ */
+export const takeFromSavings = (s: State, u: { from?: string; to?: string; amount: number; how: SavingsUse }, today: DateKey): State => {
+  const have = potBalance(s.money, u.from);
+  if (!(u.amount > 0) || u.amount > have) return s;
+  const name = (id?: string) => s.pots.find((p) => p.id === id)?.name ?? "General savings";
+  const entry = (type: MoneyEntry["type"], title: string, pot?: string, category = ""): MoneyEntry => ({ id: uid("m"), date: today, title, amount: u.amount, type, category, pot });
+
+  if (u.how === "move") {
+    if (u.to === u.from || (u.to && !s.pots.some((p) => p.id === u.to))) return s;
+    const taken = addMoney(s, entry("Withdrawal", `Moved to ${name(u.to)}`, u.from), today);
+    return addMoney(taken, entry("Saving", `Moved from ${name(u.from)}`, u.to), today);
+  }
+  if (u.how === "back") return addMoney(s, entry("Withdrawal", `${name(u.from)}, back to spending`, u.from), today);
+
+  const taken = addMoney(s, entry("Withdrawal", name(u.from), u.from, FROM_SAVINGS), today);
+  const spent = addMoney(taken, entry("Expense", name(u.from), undefined, FROM_SAVINGS), today);
+  return u.from && u.amount >= have ? removePot(spent, u.from) : spent;
 };
 
 export const saveReview = (s: State, week: DateKey, review: Review, today: DateKey): State => {
