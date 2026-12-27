@@ -39,12 +39,12 @@ export const courseArt = (c: Pick<Course, "image">, index: number) => c.image ??
 
 export const PAGE_ART = {
   today: "dawn", goals: "summit", calendar: "morning", study: "desk", progress: "run",
-  journal: "journal", money: "coins", vision: "polaroids", settings: "tablet", notes: "planner",
+  journal: "journal", money: "coins", vision: "polaroids", settings: "tablet", notes: "planner", workout: "run",
 } as const satisfies Record<string, ArtName>;
 export type PageKey = keyof typeof PAGE_ART;
 
 /** Which part of each painting to keep when a wide header crops it. */
 export const PAGE_FOCUS: Record<PageKey, string> = {
   today: "50% 30%", goals: "50% 12%", calendar: "50% 40%", study: "50% 55%", progress: "50% 35%",
-  journal: "50% 62%", money: "50% 45%", vision: "50% 50%", settings: "50% 45%", notes: "50% 12%",
+  journal: "50% 62%", money: "50% 45%", vision: "50% 50%", settings: "50% 45%", notes: "50% 12%", workout: "50% 35%",
 };

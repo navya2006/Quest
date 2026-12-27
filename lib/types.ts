@@ -136,6 +136,17 @@ export interface ClubEntry {
   amount: number;
 }
 
+export interface Workout {
+  /** how far up the routine you are, from 1 */
+  step: number;
+  /** good sessions done on this step */
+  wins: number;
+  /** one record a day; step and wins are what they were before it, so it can be undone */
+  log: Record<DateKey, { step: number; wins: number; exerciseId: string; goalId?: string; goalEntry?: string }>;
+  /** goal that each session adds 1 to */
+  goalId?: string;
+}
+
 export interface SavingsPot {
   id: string;
   name: string;
@@ -218,6 +229,7 @@ export interface State {
   money: MoneyEntry[];
   pots: SavingsPot[];
   club: ClubEntry[];
+  workout: Workout;
   vision: VisionCard[];
   rewards: Reward[];
   redemptions: Redemption[];

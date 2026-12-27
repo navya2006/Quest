@@ -19,6 +19,7 @@ export const emptyState = (today: DateKey = todayKey()): State => ({
   money: [],
   pots: [],
   club: [],
+  workout: { step: 1, wins: 0, log: {} },
   vision: [],
   rewards: [
     { id: "rw-cafe", title: "A café date or solo treat", cost: 500 },
@@ -201,6 +202,19 @@ export const normalize = (raw: unknown, today: DateKey = todayKey()): State => {
     club: list(r.club)
       .map((x, i) => ({ id: id(x.id, i), date: key(x.date, today), type: oneOf(x.type, ["in", "out"] as const, "in"), who: str(x.who), purpose: str(x.purpose), amount: num(x.amount) }))
       .filter((x) => x.amount > 0),
+    workout: {
+      step: Math.min(10, Math.max(1, Math.round(num(rec(r.workout).step, 1)))),
+      wins: Math.min(3, Math.max(0, Math.round(num(rec(r.workout).wins)))),
+      goalId: opt(str(rec(r.workout).goalId)),
+      log: Object.fromEntries(
+        Object.entries(rec(rec(r.workout).log))
+          .filter(([d]) => isKey(d))
+          .map(([d, v]) => {
+            const x = rec(v);
+            return [d, { step: Math.max(1, num(x.step, 1)), wins: Math.max(0, num(x.wins)), exerciseId: str(x.exerciseId), goalId: opt(str(x.goalId)), goalEntry: opt(str(x.goalEntry)) }];
+          }),
+      ),
+    },
     vision: list(r.vision).map((v, i) => ({ id: id(v.id, i), title: str(v.title), description: str(v.description), image: image(v.image) })),
     rewards: Array.isArray(r.rewards) ? list(r.rewards).map((x, i) => ({ id: id(x.id, i), title: str(x.title), cost: Math.max(1, num(x.cost, 100)) })) : base.rewards,
     redemptions: list(r.redemptions).map((x, i) => ({ id: id(x.id, i), title: str(x.title), cost: num(x.cost), date: key(x.date, today) })),

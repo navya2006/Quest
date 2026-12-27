@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, CalendarDays, ChartNoAxesColumn, Compass, Flag, GraduationCap, House, Mountain, MoreHorizontal, Settings, StickyNote, Wallet } from "lucide-react";
+import { Dumbbell, BookOpen, CalendarDays, ChartNoAxesColumn, Compass, Flag, GraduationCap, House, Mountain, MoreHorizontal, Settings, StickyNote, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -15,6 +15,7 @@ const NAV = [
   ["/goals", "Goals", Flag],
   ["/calendar", "Calendar", CalendarDays],
   ["/arc", "My arc", Mountain],
+  ["/workout", "Workout", Dumbbell],
   ["/study", "Study", GraduationCap],
   ["/progress", "Progress", ChartNoAxesColumn],
   ["/journal", "Journal", BookOpen],
