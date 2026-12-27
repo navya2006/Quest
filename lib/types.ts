@@ -179,11 +179,14 @@ export interface SavingsPot {
   due: DateKey;
 }
 
+export const NOTE_COLORS = [["Butter", "#fde9a8"], ["Pink", "#f9cfe0"], ["Lavender", "#ddd0f7"], ["Mint", "#cdeedb"], ["Sky", "#cfe4fb"], ["Peach", "#ffd9c2"]] as const;
+
 export interface VisionCard {
   id: string;
   title: string;
   description: string;
   image?: string;
+  color?: string;
 }
 
 export interface Note {

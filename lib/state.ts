@@ -1,7 +1,8 @@
 /** Default state, and a strict cleaner so a damaged or hand-edited backup can never crash the app. */
+import { isPinPicture } from "./pinterest";
 import { DEFAULT_CATEGORIES } from "./content";
 import { isKey, todayKey } from "./date";
-import { SLOTS, STATS, type DateKey, type Difficulty, type State, type Stat, STEP_MINUTES, WORKOUT_KINDS, type Level, type Workout } from "./types";
+import { SLOTS, STATS, type DateKey, type Difficulty, type State, type Stat, NOTE_COLORS, STEP_MINUTES, WORKOUT_KINDS, type Level, type Workout } from "./types";
 
 export const emptyState = (today: DateKey = todayKey()): State => ({
   version: 1,
@@ -235,7 +236,7 @@ export const normalize = (raw: unknown, today: DateKey = todayKey()): State => {
       .filter((x) => x.amount > 0),
     workout: workout(r.workout, today),
     water: Object.fromEntries(Object.entries(rec(r.water)).filter(([d, n]) => isKey(d) && num(n) > 0).map(([d, n]) => [d, Math.min(20, Math.round(num(n)))])),
-    vision: list(r.vision).map((v, i) => ({ id: id(v.id, i), title: str(v.title), description: str(v.description), image: image(v.image) })),
+    vision: list(r.vision).map((v, i) => ({ id: id(v.id, i), title: str(v.title), description: str(v.description), image: image(v.image) ?? (isPinPicture(v.image) ? v.image : undefined), color: NOTE_COLORS.find(([, hex]) => hex === v.color)?.[1] })),
     rewards: Array.isArray(r.rewards) ? list(r.rewards).map((x, i) => ({ id: id(x.id, i), title: str(x.title), cost: Math.max(1, num(x.cost, 100)) })) : base.rewards,
     redemptions: list(r.redemptions).map((x, i) => ({ id: id(x.id, i), title: str(x.title), cost: num(x.cost), date: key(x.date, today) })),
     reviews,

@@ -366,7 +366,7 @@ export const deleteCourse = (s: State, id: string): State => ({
   calendar: s.calendar.map((x) => (x.courseId === id ? { ...x, courseId: undefined } : x)),
 });
 
-export const saveVision = (s: State, v: VisionCard): State => (v.title.trim() ? { ...s, vision: upsert(s.vision, v) } : s);
+export const saveVision = (s: State, v: VisionCard): State => (v.title.trim() || v.description.trim() || v.image ? { ...s, vision: upsert(s.vision, v) } : s);
 export const deleteVision = (s: State, id: string): State => ({ ...s, vision: without(s.vision, id) });
 
 export const saveCategory = (s: State, c: Category): State =>
