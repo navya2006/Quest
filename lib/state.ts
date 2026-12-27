@@ -236,7 +236,7 @@ export const normalize = (raw: unknown, today: DateKey = todayKey()): State => {
       .filter((x) => x.amount > 0),
     workout: workout(r.workout, today),
     water: Object.fromEntries(Object.entries(rec(r.water)).filter(([d, n]) => isKey(d) && num(n) > 0).map(([d, n]) => [d, Math.min(20, Math.round(num(n)))])),
-    vision: list(r.vision).map((v, i) => ({ id: id(v.id, i), title: str(v.title), description: str(v.description), image: image(v.image) ?? (isPinPicture(v.image) ? v.image : undefined), color: NOTE_COLORS.find(([, hex]) => hex === v.color)?.[1] })),
+    vision: list(r.vision).map((v, i) => ({ id: id(v.id, i), title: str(v.title), description: str(v.description), image: image(v.image) ?? (isPinPicture(v.image) ? v.image : undefined), color: NOTE_COLORS.find(([, hex]) => hex === v.color)?.[1], size: v.size === 1 || v.size === 2 || v.size === 3 ? v.size : undefined })),
     rewards: Array.isArray(r.rewards) ? list(r.rewards).map((x, i) => ({ id: id(x.id, i), title: str(x.title), cost: Math.max(1, num(x.cost, 100)) })) : base.rewards,
     redemptions: list(r.redemptions).map((x, i) => ({ id: id(x.id, i), title: str(x.title), cost: num(x.cost), date: key(x.date, today) })),
     reviews,

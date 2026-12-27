@@ -1,7 +1,8 @@
 "use client";
-import { ImagePlus, Pencil, StickyNote, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { ImagePlus, Minus, Pencil, Plus, StickyNote, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as A from "../../lib/actions";
+import { collage, type Piece } from "../../lib/collage";
 import { linksIn } from "../../lib/pinterest";
 import { useStore } from "../../lib/store";
 import { NOTE_COLORS, type VisionCard } from "../../lib/types";
@@ -10,7 +11,12 @@ import Banner from "../../components/Banner";
 import { art } from "../../lib/art";
 
 const INK = "#2a2140";
+const GAP = 8;
+const SIZES = ["Small", "Medium", "Large"] as const;
 const blank = (patch: Partial<VisionCard> = {}): VisionCard => ({ id: A.uid("v"), title: "", description: "", ...patch });
+
+/** The picture on a card. Cards made before notes had colours keep the painting they were shown with. */
+const pictureOf = (v: VisionCard) => v.image ?? (v.color ? undefined : art("summit"));
 
 export default function VisionPage() {
   const { state, run } = useStore();
@@ -27,11 +33,7 @@ export default function VisionPage() {
         <button className="btn" style={{ background: "rgba(255,250,247,.92)", color: INK }} onClick={() => setEditing(blank({ color: NOTE_COLORS[0][1] }))}><StickyNote size={16} />Add note</button>
       </Banner>
 
-      <div className="board" style={{ columnWidth: 240, columnGap: 14 }}>
-        {[...state.vision].reverse().map((v) => (
-          <Card key={v.id} card={v} onEdit={() => setEditing(v)} onDelete={() => setRemove(v.id)} />
-        ))}
-      </div>
+      <Board cards={state.vision} onEdit={setEditing} onDelete={setRemove} onResize={(v, size) => run((s) => A.saveVision(s, { ...v, size }))} />
       {!state.vision.length && <div className="empty"><img className="empty-art" src={art("polaroids")} alt="" />Your board is empty. Paste a Pinterest link or write yourself a note.</div>}
 
       {adding && <AddPictures onClose={() => setAdding(false)} />}
@@ -49,6 +51,14 @@ export default function VisionPage() {
                 ))}
               </div>
             </div>
+            <div className="field">
+              Size
+              <div className="row" role="group" aria-label="Size">
+                {SIZES.map((name, i) => (
+                  <button key={name} type="button" className={`btn small ${(editing.size ?? 1) === i + 1 ? "primary" : ""}`} aria-pressed={(editing.size ?? 1) === i + 1} onClick={() => setEditing({ ...editing, size: i + 1 })}>{name}</button>
+                ))}
+              </div>
+            </div>
             <ImagePicker label="Picture (optional)" value={editing.image} max={800} onChange={(image) => setEditing((x) => x && { ...x, image })} />
             <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn primary" disabled={!filled}>Save</button></div>
           </form>
@@ -59,28 +69,112 @@ export default function VisionPage() {
   );
 }
 
-function Card({ card, onEdit, onDelete }: { card: VisionCard; onEdit: () => void; onDelete: () => void }) {
-  const [broken, setBroken] = useState<string>();
-  const words = card.title || card.description;
-  // Cards made before notes had colours keep the painting they were shown with.
-  const image = card.image ?? (card.color ? undefined : art("summit"));
-  const name = card.title || (card.image ? "picture" : "note");
-  const tool = { background: "rgba(255,255,255,.88)", color: INK } as const;
+/** Rows a card's words need at a given width, so that notes are never cut off. */
+const wordRows = (v: VisionCard, width: number, unit: number) => {
+  const perLine = Math.max(8, Math.floor((width - 28) / 8));
+  const lines = (text: string) => (text ? text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / perLine)), 0) : 0);
+  return Math.ceil((lines(v.title) * 26 + lines(v.description) * 22 + 48 + GAP) / unit);
+};
+
+function Board({ cards, onEdit, onDelete, onResize }: { cards: VisionCard[]; onEdit: (v: VisionCard) => void; onDelete: (id: string) => void; onResize: (v: VisionCard, size: number) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [shapes, setShapes] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const el = box.current!;
+    const measure = () => setWidth(el.clientWidth);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
+  const layout = useMemo(() => {
+    if (!width || !cards.length) return null;
+    const newest = [...cards].reverse();
+    const most = Math.min(6, Math.max(3, Math.round(width / 190)));
+    const wanted = newest.reduce((n, v) => n + (v.size ?? 1), 0);
+    // A nearly empty board stays narrow instead of blowing one picture up to fill the page.
+    const options = wanted < most ? [wanted] : [most, most - 1, most - 2].filter((n) => n >= 3);
+    let chosen: (ReturnType<typeof collage> & { cell: number; unit: number; cols: number; cost: number }) | null = null;
+    for (const cols of options) {
+      const across = wanted < most ? most : cols;
+      const cell = (width - GAP * (across - 1)) / across;
+      const unit = cell / 4;
+      const pieces: Piece[] = newest.map((v) => {
+        const src = pictureOf(v);
+        const note = !src;
+        // On a narrow screen a note gets two columns so that it can be read.
+        const w = Math.max(v.size ?? 1, note && cell < 150 ? 2 : 1);
+        const across = (n: number) => n * cell + (n - 1) * GAP;
+        const min = (n: number) => Math.max(2, v.title || v.description ? wordRows(v, across(n), unit) : 0);
+        const rows = (n: number) => Math.max(min(n), Math.round((across(n) * (src ? shapes[src] ?? 1.25 : 0.8) + GAP) / unit));
+        return { id: v.id, w, rows, min };
+      });
+      const next = collage(pieces, cols);
+      const cost = next.score / newest.length + 0.08 * (most - cols);
+      if (!chosen || cost < chosen.cost) chosen = { ...next, cell, unit, cols, cost };
+    }
+    return chosen;
+  }, [cards, width, shapes]);
 
   return (
-    <article className="vision-card" style={{ breakInside: "avoid", marginBottom: 14, position: "relative", borderRadius: "var(--radius)", overflow: "hidden", border: "1px solid var(--line)", background: card.color ?? "var(--panel)", color: card.color ? INK : undefined }}>
-      {image && (broken === image
-        ? <p className="small" style={{ padding: "52px 16px 16px" }}>This picture could not be loaded.</p>
-        : <img src={image} alt={card.title} referrerPolicy="no-referrer" onError={() => setBroken(image)} style={{ display: "block", width: "100%", minHeight: 80 }} />)}
-      {words && (
-        <div style={{ padding: image ? "12px 14px" : "52px 16px 18px", overflowWrap: "anywhere" }}>
-          {card.title && <h2 style={{ color: "inherit" }}>{card.title}</h2>}
-          {card.description && <p style={{ marginTop: card.title ? 6 : 0, whiteSpace: "pre-wrap" }}>{card.description}</p>}
-        </div>
+    <div ref={box} className="vision-board" style={{ position: "relative", height: layout ? layout.height * layout.unit - GAP : 0 }}>
+      <style>{`
+        .vision-tools { opacity: 0; pointer-events: none; transition: opacity .15s; }
+        .vision-card:hover .vision-tools, .vision-card:focus-within .vision-tools { opacity: 1; pointer-events: auto; }
+        .vision-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      `}</style>
+      {layout && cards.map((v) => {
+        const t = layout.tiles.find((x) => x.id === v.id);
+        if (!t) return null;
+        return (
+          <Card key={v.id} card={v} onEdit={() => onEdit(v)} onDelete={() => onDelete(v.id)} onResize={(size) => onResize(v, size)}
+            onShape={(src, ratio) => setShapes((s) => (s[src] === ratio ? s : { ...s, [src]: ratio }))}
+            place={{ left: t.x * (layout.cell + GAP), top: t.y * layout.unit, width: t.w * layout.cell + (t.w - 1) * GAP, height: t.h * layout.unit - GAP }} />
+        );
+      })}
+    </div>
+  );
+}
+
+function Card({ card, place, onEdit, onDelete, onResize, onShape }: {
+  card: VisionCard;
+  place: { left: number; top: number; width: number; height: number };
+  onEdit: () => void;
+  onDelete: () => void;
+  onResize: (size: number) => void;
+  onShape: (src: string, ratio: number) => void;
+}) {
+  const [broken, setBroken] = useState<string>();
+  const image = pictureOf(card);
+  const words = card.title || card.description;
+  const name = card.title || (card.image ? "picture" : "note");
+  const size = card.size ?? 1;
+  const tool = { width: 28, height: 28, background: "rgba(255,255,255,.92)", color: INK } as const;
+  const text = (
+    <>
+      {card.title && <h2 style={{ color: "inherit" }}>{card.title}</h2>}
+      {card.description && <p style={{ marginTop: card.title ? 4 : 0, whiteSpace: "pre-wrap" }}>{card.description}</p>}
+    </>
+  );
+
+  return (
+    <article className="vision-card" tabIndex={0} aria-label={name} style={{ position: "absolute", ...place, borderRadius: 12, overflow: "hidden", background: card.color ?? "var(--panel2)", color: card.color ? INK : undefined }}>
+      {image && broken !== image && (
+        <img src={image} alt={card.title} referrerPolicy="no-referrer" onError={() => setBroken(image)}
+          onLoad={(e) => { const i = e.currentTarget; if (i.naturalWidth) onShape(image, Math.min(2, Math.max(0.5, i.naturalHeight / i.naturalWidth))); }}
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
       )}
-      <div className="row" style={{ position: "absolute", top: 8, right: 8, gap: 4, flexWrap: "nowrap" }}>
-        <button className="iconbtn" style={tool} aria-label={`Edit ${name}`} onClick={onEdit}><Pencil size={14} /></button>
-        <button className="iconbtn" style={tool} aria-label={`Delete ${name}`} onClick={onDelete}><Trash2 size={14} /></button>
+      {image && broken === image && <p className="small" style={{ padding: "44px 12px" }}>This picture could not be loaded.</p>}
+      {words && image && <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "100%", overflow: "auto", padding: "28px 14px 12px", color: "#fff", background: "linear-gradient(to top, rgba(22,12,38,.88), rgba(22,12,38,.6) 60%, transparent)", overflowWrap: "anywhere" }}>{text}</div>}
+      {words && !image && <div style={{ height: "100%", overflow: "auto", display: "flex", flexDirection: "column", justifyContent: "safe center", textAlign: "center", padding: "24px 14px", overflowWrap: "anywhere" }}>{text}</div>}
+      <div className="vision-tools row" style={{ position: "absolute", top: 6, right: 6, left: 6, gap: 4, justifyContent: "flex-end" }}>
+        <button className="iconbtn" style={{ ...tool, opacity: size === 1 ? 0.45 : 1 }} disabled={size === 1} aria-label={`Smaller ${name}`} title="Smaller" onClick={() => onResize(size - 1)}><Minus size={14} /></button>
+        <button className="iconbtn" style={{ ...tool, opacity: size === 3 ? 0.45 : 1 }} disabled={size === 3} aria-label={`Bigger ${name}`} title="Bigger" onClick={() => onResize(size + 1)}><Plus size={14} /></button>
+        <button className="iconbtn" style={tool} aria-label={`Edit ${name}`} title="Edit" onClick={onEdit}><Pencil size={14} /></button>
+        <button className="iconbtn" style={tool} aria-label={`Delete ${name}`} title="Delete" onClick={onDelete}><Trash2 size={14} /></button>
       </div>
     </article>
   );

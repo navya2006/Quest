@@ -187,6 +187,8 @@ export interface VisionCard {
   description: string;
   image?: string;
   color?: string;
+  /** Width on the board: 1 small (the default), 2 medium, 3 large. */
+  size?: number;
 }
 
 export interface Note {
