@@ -27,7 +27,7 @@ import {
   type XpEntry, type Note } from "./types";
 
 export const BACKFILL_DAYS = 7;
-export const XP = { milestone: 50, goal: 200, progress: 10, journal: 10, exercise: 15, money: 5, review: 20 };
+export const XP = { milestone: 50, goal: 200, progress: 10, journal: 10, exercise: 15, money: 5, review: 20, water: 10 };
 
 export const uid = (prefix = "id"): string => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -245,6 +245,17 @@ export const removeExercise = (s: State, id: string): State => {
   if (!e) return s;
   const next = { ...s, exercise: without(s.exercise, id) };
   return next.exercise.some((x) => x.date === e.date) ? next : revoke(next, `exercise:${e.date}`);
+};
+
+/** Seven glasses earns a little XP. */
+export const setWater = (s: State, date: DateKey, glasses: number, today: DateKey): State => {
+  if (!canLog(date, today)) return s;
+  const n = Math.max(0, Math.min(20, Math.round(glasses)));
+  const water = { ...s.water, [date]: n };
+  if (!n) delete water[date];
+  const next = { ...s, water };
+  const key = `water:${date}`;
+  return n >= 7 ? award(next, key, { date, xp: XP.water, stat: "Vitality", label: "Water" }) : revoke(next, key);
 };
 
 export const addMoney = (s: State, m: MoneyEntry, today: DateKey): State => {

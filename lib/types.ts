@@ -136,14 +136,39 @@ export interface ClubEntry {
   amount: number;
 }
 
-export interface Workout {
-  /** how far up the routine you are, from 1 */
+export const WORKOUT_KINDS = ["strength", "dance", "aerobics", "yoga", "hiit", "core"] as const;
+export type WorkoutKind = (typeof WORKOUT_KINDS)[number];
+/** The usual length of a session at each step. */
+export const STEP_MINUTES = [10, 12, 14, 16, 18, 20, 22, 25, 27, 30];
+
+export interface Level {
+  /** how far up this type you are, from 1 */
   step: number;
-  /** good sessions done on this step */
+  /** good days done on this step */
   wins: number;
-  /** one record a day; step and wins are what they were before it, so it can be undone */
-  log: Record<DateKey, { step: number; wins: number; exerciseId: string; goalId?: string; goalEntry?: string }>;
-  /** goal that each session adds 1 to */
+}
+
+export interface WorkoutSession {
+  id: string;
+  date: DateKey;
+  kind: WorkoutKind;
+  minutes: number;
+  step: number;
+  exerciseId: string;
+  /** the level before this session, kept when it moved you on, so it can be undone */
+  before?: Level;
+  /** this session is the one that ticked the daily ritual */
+  ticked?: boolean;
+  /** only on sessions logged by the first version, which added to the goal directly */
+  goalId?: string;
+  goalEntry?: string;
+}
+
+export interface Workout {
+  levels: Partial<Record<WorkoutKind, Level>>;
+  sessions: WorkoutSession[];
+  /** the "Move today" ritual that ticks itself */
+  ritualId?: string;
   goalId?: string;
 }
 
@@ -230,6 +255,8 @@ export interface State {
   pots: SavingsPot[];
   club: ClubEntry[];
   workout: Workout;
+  /** glasses of water per day */
+  water: Record<DateKey, number>;
   vision: VisionCard[];
   rewards: Reward[];
   redemptions: Redemption[];

@@ -1,7 +1,7 @@
 /** Default state, and a strict cleaner so a damaged or hand-edited backup can never crash the app. */
 import { DEFAULT_CATEGORIES } from "./content";
 import { isKey, todayKey } from "./date";
-import { SLOTS, STATS, type DateKey, type Difficulty, type State, type Stat } from "./types";
+import { SLOTS, STATS, type DateKey, type Difficulty, type State, type Stat, STEP_MINUTES, WORKOUT_KINDS, type Level, type Workout } from "./types";
 
 export const emptyState = (today: DateKey = todayKey()): State => ({
   version: 1,
@@ -19,7 +19,8 @@ export const emptyState = (today: DateKey = todayKey()): State => ({
   money: [],
   pots: [],
   club: [],
-  workout: { step: 1, wins: 0, log: {} },
+  workout: { levels: {}, sessions: [] },
+  water: {},
   vision: [],
   rewards: [
     { id: "rw-cafe", title: "A café date or solo treat", cost: 500 },
@@ -42,6 +43,36 @@ const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFi
 const key = (v: unknown, d: DateKey): DateKey => (isKey(v) ? v : d);
 const opt = <T>(v: T | undefined | null | ""): T | undefined => (v ? v : undefined);
 const oneOf = <T extends string>(v: unknown, all: readonly T[], d: T): T => (all.includes(v as T) ? (v as T) : d);
+
+const level = (v: unknown): Level => ({
+  step: Math.min(STEP_MINUTES.length, Math.max(1, Math.round(num(rec(v).step, 1)))),
+  wins: Math.min(3, Math.max(0, Math.round(num(rec(v).wins)))),
+});
+
+/** Also reads the first version's shape, which had only strength and one session a day. */
+function workout(v: unknown, today: DateKey): Workout {
+  const w = rec(v);
+  const levels: Workout["levels"] = {};
+  if (w.step !== undefined) levels.strength = level(w);
+  for (const k of WORKOUT_KINDS) if (rec(w.levels)[k]) levels[k] = level(rec(w.levels)[k]);
+
+  const old = Object.entries(rec(w.log))
+    .filter(([d]) => isKey(d))
+    .map(([d, x]) => ({ ...rec(x), id: `w-${d}`, date: d, kind: "strength", minutes: STEP_MINUTES[level(x).step - 1], before: x }));
+  const sessions = [...old, ...list(w.sessions)].map((x: Rec) => ({
+    id: str(x.id),
+    date: key(x.date, today),
+    kind: oneOf(x.kind, WORKOUT_KINDS, "strength"),
+    minutes: Math.max(1, num(x.minutes, 10)),
+    step: level(x).step,
+    exerciseId: str(x.exerciseId),
+    before: x.before ? level(x.before) : undefined,
+    ticked: x.ticked === true || undefined,
+    goalId: opt(str(x.goalId)),
+    goalEntry: opt(str(x.goalEntry)),
+  }));
+  return { levels, sessions, ritualId: opt(str(w.ritualId)), goalId: opt(str(w.goalId)) };
+}
 const stat = (v: unknown, d: Stat = "Discipline") => oneOf(v, STATS, d);
 const image = (v: unknown) => (typeof v === "string" && (v.startsWith("data:image/") || /^\/art\/[a-z]+\.webp$/.test(v)) ? v : undefined);
 const color = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : "#d28e05");
@@ -202,19 +233,8 @@ export const normalize = (raw: unknown, today: DateKey = todayKey()): State => {
     club: list(r.club)
       .map((x, i) => ({ id: id(x.id, i), date: key(x.date, today), type: oneOf(x.type, ["in", "out"] as const, "in"), who: str(x.who), purpose: str(x.purpose), amount: num(x.amount) }))
       .filter((x) => x.amount > 0),
-    workout: {
-      step: Math.min(10, Math.max(1, Math.round(num(rec(r.workout).step, 1)))),
-      wins: Math.min(3, Math.max(0, Math.round(num(rec(r.workout).wins)))),
-      goalId: opt(str(rec(r.workout).goalId)),
-      log: Object.fromEntries(
-        Object.entries(rec(rec(r.workout).log))
-          .filter(([d]) => isKey(d))
-          .map(([d, v]) => {
-            const x = rec(v);
-            return [d, { step: Math.max(1, num(x.step, 1)), wins: Math.max(0, num(x.wins)), exerciseId: str(x.exerciseId), goalId: opt(str(x.goalId)), goalEntry: opt(str(x.goalEntry)) }];
-          }),
-      ),
-    },
+    workout: workout(r.workout, today),
+    water: Object.fromEntries(Object.entries(rec(r.water)).filter(([d, n]) => isKey(d) && num(n) > 0).map(([d, n]) => [d, Math.min(20, Math.round(num(n)))])),
     vision: list(r.vision).map((v, i) => ({ id: id(v.id, i), title: str(v.title), description: str(v.description), image: image(v.image) })),
     rewards: Array.isArray(r.rewards) ? list(r.rewards).map((x, i) => ({ id: id(x.id, i), title: str(x.title), cost: Math.max(1, num(x.cost, 100)) })) : base.rewards,
     redemptions: list(r.redemptions).map((x, i) => ({ id: id(x.id, i), title: str(x.title), cost: num(x.cost), date: key(x.date, today) })),
