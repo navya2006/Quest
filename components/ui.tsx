@@ -93,7 +93,7 @@ export function Seg<T extends string | number>({ value, options, onChange, label
 }
 
 /** Shrinks a picture before saving, because browser storage is only a few megabytes. */
-const shrink = (file: File, max: number): Promise<string> =>
+export const shrink = (file: Blob, max: number): Promise<string> =>
   new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();

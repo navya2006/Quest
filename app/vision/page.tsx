@@ -3,10 +3,10 @@ import { ImagePlus, Minus, Pencil, Plus, StickyNote, Trash2 } from "lucide-react
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as A from "../../lib/actions";
 import { collage, type Piece } from "../../lib/collage";
-import { linksIn } from "../../lib/pinterest";
+import { isPinPicture, linksIn } from "../../lib/pinterest";
 import { useStore } from "../../lib/store";
 import { NOTE_COLORS, type VisionCard } from "../../lib/types";
-import { Confirm, Field, ImagePicker, Modal } from "../../components/ui";
+import { Confirm, Field, ImagePicker, Modal, shrink } from "../../components/ui";
 import Banner from "../../components/Banner";
 import { art } from "../../lib/art";
 
@@ -14,6 +14,15 @@ const INK = "#2a2140";
 const GAP = 8;
 const SIZES = ["Small", "Medium", "Large"] as const;
 const blank = (patch: Partial<VisionCard> = {}): VisionCard => ({ id: A.uid("v"), title: "", description: "", ...patch });
+
+/** Fetches a Pin's picture through our server and returns a copy that is saved with the card. */
+async function copyPin(link: string): Promise<string> {
+  const res = await fetch(`/api/pin?url=${encodeURIComponent(link)}`);
+  const type = res.headers.get("content-type") ?? "";
+  if (res.ok && type.startsWith("image/")) return shrink(await res.blob(), 800);
+  const why = type.includes("json") ? ((await res.json()) as { error?: string }).error : undefined;
+  throw new Error(why ?? "Reload the page and try again.");
+}
 
 /** The picture on a card. Cards made before notes had colours keep the painting they were shown with. */
 const pictureOf = (v: VisionCard) => v.image ?? (v.color ? undefined : art("summit"));
@@ -25,6 +34,21 @@ export default function VisionPage() {
   const [remove, setRemove] = useState<string | null>(null);
   const exists = editing && state.vision.some((v) => v.id === editing.id);
   const filled = editing && (editing.title.trim() || editing.description.trim() || editing.image);
+
+  // Cards added before pictures were copied only hold a Pinterest link. Give each its own copy, once.
+  const tried = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { id, image } of state.vision) {
+      if (!isPinPicture(image) || tried.current.has(id)) continue;
+      tried.current.add(id);
+      copyPin(image)
+        .then((copy) => run((s) => {
+          const card = s.vision.find((v) => v.id === id && v.image === image);
+          return card ? A.saveVision(s, { ...card, image: copy }) : s;
+        }))
+        .catch(() => { /* the link stays, and this is tried again next visit */ });
+    }
+  }, [state.vision, run]);
 
   return (
     <>
@@ -195,12 +219,10 @@ function AddPictures({ onClose }: { onClose: () => void }) {
     const failed: Array<[string, string]> = [];
     for (const link of links) {
       try {
-        const res = await fetch(`/api/pin?url=${encodeURIComponent(link)}`);
-        const data = (await res.json()) as { image?: string; error?: string };
-        if (data.image) add(data.image);
-        else failed.push([link, data.error ?? "That did not work."]);
-      } catch {
-        failed.push([link, "Could not reach the app. Reload the page and try again."]);
+        add(await copyPin(link));
+      } catch (e) {
+        // fetch itself fails with a TypeError; anything else already explains itself.
+        failed.push([link, e instanceof TypeError || !(e instanceof Error) ? "Could not reach the app. Reload the page and try again." : e.message]);
       }
     }
     setBusy(false);

@@ -36,3 +36,14 @@ export async function resolvePin(link: string, fetcher: typeof fetch = fetch): P
   if (!isPinPicture(thumb)) throw new PinError("Pinterest did not give a picture for that Pin. It may be private or deleted.");
   return thumb.replace("/236x/", "/736x/");
 }
+
+/** Downloads the picture behind a Pinterest link, so that the board can keep its own copy. */
+export async function downloadPin(link: string, fetcher: typeof fetch = fetch): Promise<{ bytes: ArrayBuffer; type: string }> {
+  const url = await resolvePin(link, fetcher);
+  const res = await fetcher(url, { redirect: "error", signal: AbortSignal.timeout(8000) });
+  const type = res.headers.get("content-type") ?? "";
+  const bytes = res.ok && /^image\/(jpeg|png|gif|webp)/.test(type) ? await res.arrayBuffer() : null;
+  // 4 MB is about the most the host will pass back.
+  if (!bytes || bytes.byteLength > 4_000_000) throw new PinError("Pinterest would not hand over that picture. Save it to your device and upload it instead.");
+  return { bytes, type };
+}
