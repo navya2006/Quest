@@ -24,14 +24,19 @@ async function copyPin(link: string): Promise<string> {
   throw new Error(why ?? "Reload the page and try again.");
 }
 
-/** The picture on a card. Cards made before notes had colours keep the painting they were shown with. */
-const pictureOf = (v: VisionCard) => v.image ?? (v.color ? undefined : art("summit"));
+/** A card with nothing left on it: its picture was dropped. */
+const isEmpty = (v: VisionCard) => !v.image && !v.color && !v.title && !v.description;
+
+/** The picture on a card. Titled cards made before notes had colours keep the painting they were shown with. */
+const pictureOf = (v: VisionCard) => v.image ?? (v.color || isEmpty(v) ? undefined : art("summit"));
 
 export default function VisionPage() {
   const { state, run } = useStore();
   const [editing, setEditing] = useState<VisionCard | null>(null);
   const [adding, setAdding] = useState(false);
   const [remove, setRemove] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const lost = state.vision.filter(isEmpty);
   const exists = editing && state.vision.some((v) => v.id === editing.id);
   const filled = editing && (editing.title.trim() || editing.description.trim() || editing.image);
 
@@ -56,6 +61,14 @@ export default function VisionPage() {
         <button className="btn primary" onClick={() => setAdding(true)}><ImagePlus size={16} />Add pictures</button>
         <button className="btn" style={{ background: "rgba(255,250,247,.92)", color: INK }} onClick={() => setEditing(blank({ color: NOTE_COLORS[0][1] }))}><StickyNote size={16} />Add note</button>
       </Banner>
+
+      {lost.length > 0 && (
+        <div className="row" role="status" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+          <span>{lost.length === 1 ? "1 card has lost its picture." : `${lost.length} cards have lost their pictures.`} Paste the links again to get them back.</span>
+          <button className="btn small" onClick={() => setClearing(true)}>Remove empty cards</button>
+        </div>
+      )}
+      {clearing && <Confirm title="Remove empty cards?" body="Only cards with no picture and no words are removed." action="Remove" onClose={() => setClearing(false)} onConfirm={() => run((s) => s.vision.filter(isEmpty).reduce((next, v) => A.deleteVision(next, v.id), s))} />}
 
       <Board cards={state.vision} onEdit={setEditing} onDelete={setRemove} onResize={(v, size) => run((s) => A.saveVision(s, { ...v, size }))} />
       {!state.vision.length && <div className="empty"><img className="empty-art" src={art("polaroids")} alt="" />Your board is empty. Paste a Pinterest link or write yourself a note.</div>}
@@ -193,6 +206,7 @@ function Card({ card, place, onEdit, onDelete, onResize, onShape }: {
       )}
       {image && broken === image && <p className="small" style={{ padding: "44px 12px" }}>This picture could not be loaded.</p>}
       {words && image && <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "100%", overflow: "auto", padding: "28px 14px 12px", color: "#fff", background: "linear-gradient(to top, rgba(22,12,38,.88), rgba(22,12,38,.6) 60%, transparent)", overflowWrap: "anywhere" }}>{text}</div>}
+      {!words && !image && !card.color && <p className="small" style={{ height: "100%", display: "grid", placeItems: "center", textAlign: "center", padding: 12 }}>Picture missing</p>}
       {words && !image && <div style={{ height: "100%", overflow: "auto", display: "flex", flexDirection: "column", justifyContent: "safe center", textAlign: "center", padding: "24px 14px", overflowWrap: "anywhere" }}>{text}</div>}
       <div className="vision-tools row" style={{ position: "absolute", top: 6, right: 6, left: 6, gap: 4, justifyContent: "flex-end" }}>
         <button className="iconbtn" style={{ ...tool, opacity: size === 1 ? 0.45 : 1 }} disabled={size === 1} aria-label={`Smaller ${name}`} title="Smaller" onClick={() => onResize(size - 1)}><Minus size={14} /></button>
